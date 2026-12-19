@@ -1,5 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Palette } from "lucide-react";
+import { BlogList, BlogPost } from "./Blog";
+import { findPost, rule } from "./blog";
 
 // Color themes. Each drives the CSS variables set on the root element.
 //   accent = ALL-CAPS section/job/project headings
@@ -96,22 +98,46 @@ const THEMES = {
 const THEME_NAMES = Object.keys(THEMES);
 const DEFAULT_THEME = "Catppuccin Mocha";
 
-// Renders a 20-char proficiency bar for the Skills tab.
-const makeBar = (pct) => {
-  const filled = Math.round(pct / 5);
-  return "█".repeat(filled) + "░".repeat(20 - filled);
-};
-const skillLine = (name, pct) => `  ${name.padEnd(22)} ${makeBar(pct)} ${pct}%`;
+// Renders a skill category as `tree`-style output for the Skills tab:
+//   [["group", "tool, tool"], ...] -> "├── group      tool, tool"
+const skillTree = (items) =>
+  items.map(([group, tools], i) => {
+    const branch = i === items.length - 1 ? "└──" : "├──";
+    return `  ${branch} ${group.padEnd(14)} ${tools}`;
+  });
 
-const rule =
-  "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━";
+// Emails, http(s) URLs, and bare domains like linkedin.com/in/... in content
+// lines. One capture group so String.split() keeps the matches.
+const LINK_RE =
+  /([\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/[^\s]+|\b(?:www\.)?[\w-]+\.(?:com|io|dev|org|net|ai)(?:\/[^\s]*)?)/;
+
 
 // Projects tab renders as text + a clickable preview card per entry.
 // Swap `image` for a real screenshot in public/projects/ and `href` for the
 // project's live link when available.
 const projects = [
   {
-    title: "[1] Full-Stack E-Commerce Platform",
+    title: "[1] Codebase RAG - AST-Aware Hybrid Code Q&A",
+    href: "https://github.com/thuyavan00",
+    image: "/projects/codebase-rag.svg",
+    lines: [
+      "Description:",
+      "  LLM Q&A system over a real codebase (Flask) with AST-aware",
+      "  chunking, hybrid retrieval, and a measured eval harness.",
+      "",
+      "Tech Stack:",
+      "  Python, tree-sitter, Qdrant, BM25, Ollama",
+      "",
+      "Highlights:",
+      "  • AST-aware chunking (tree-sitter) raised whole-unit",
+      "    containment (contain@5) from 33% to 82%",
+      "  • Fused dense embeddings (Qdrant) with BM25 via RRF, lifting",
+      "    recall@5 from 84% to 92%",
+      "  • Measured with a 51-question, commit-pinned eval harness",
+    ],
+  },
+  {
+    title: "[2] Full-Stack E-Commerce Platform",
     href: "https://github.com/thuyavan00",
     image: "/projects/ecommerce.svg",
     lines: [
@@ -129,7 +155,7 @@ const projects = [
     ],
   },
   {
-    title: "[2] Real-Time Document Collaboration Tool",
+    title: "[3] Real-Time Document Collaboration Tool",
     href: "https://github.com/thuyavan00",
     image: "/projects/doc-collab.svg",
     lines: [
@@ -146,7 +172,7 @@ const projects = [
     ],
   },
   {
-    title: "[3] AI-Powered Job Agent Builder",
+    title: "[4] AI-Powered Job Agent Builder",
     href: "https://github.com/thuyavan00",
     image: "/projects/job-agent.svg",
     lines: [
@@ -164,8 +190,47 @@ const projects = [
   },
 ];
 
+const TABS = ["About", "Skills", "Projects", "Experience", "Blog", "Contact"];
+const SITE_TITLE = "Thuyavan K Manoharan";
+
+// URL routing: "/" is About, "/skills" etc. are the other tabs, and
+// "/blog/<slug>" is a single post. Unknown paths fall back to About.
+const tabPath = (tab) => (tab === "About" ? "/" : `/${tab.toLowerCase()}`);
+const parsePath = (pathname) => {
+  const [first = "", slug] = pathname.split("/").filter(Boolean);
+  const tab = TABS.find((t) => t.toLowerCase() === first.toLowerCase());
+  if (tab === "Blog") return { tab, slug: slug ? decodeURIComponent(slug) : null };
+  return { tab: tab || "About", slug: null };
+};
+
 const TerminalPortfolio = () => {
-  const [activeTab, setActiveTab] = useState("About");
+  const [path, setPath] = useState(() => window.location.pathname);
+  const { tab: activeTab, slug } = parsePath(path);
+  const contentRef = useRef(null);
+
+  // Back/forward buttons
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
+    const post = slug && findPost(slug);
+    document.title = post
+      ? `${post.title} | ${SITE_TITLE}`
+      : activeTab === "About"
+        ? SITE_TITLE
+        : `${activeTab} | ${SITE_TITLE}`;
+  }, [activeTab, slug]);
+
+  const navigate = (to) => {
+    if (to !== window.location.pathname) {
+      window.history.pushState(null, "", to);
+      setPath(to);
+    }
+    contentRef.current?.scrollTo(0, 0);
+  };
   const [themeName, setThemeName] = useState(() => {
     try {
       const saved = localStorage.getItem("portfolio-theme");
@@ -203,8 +268,6 @@ const TerminalPortfolio = () => {
     "--tab-active-text": theme.tabActiveText,
   };
 
-  const tabs = ["About", "Skills", "Projects", "Experience", "Contact"];
-
   const tabContent = {
     About: [
       "",
@@ -216,7 +279,7 @@ const TerminalPortfolio = () => {
       "     ╚═╝   ╚═╝  ╚═╝ ╚═════╝    ╚═╝   ╚═╝  ╚═╝  ╚═══╝  ╚═╝  ╚═╝╚═╝  ╚═══╝",
       "",
       "  Thuyavan K Manoharan",
-      "  Full-Stack Engineer | Backend",
+      "  AI Engineer | Agentic LLM & RAG Systems | Production Backend & Infra",
       "  https://github.com/thuyavan00",
       "",
       rule,
@@ -228,11 +291,11 @@ const TerminalPortfolio = () => {
       "",
       rule,
       "  about:",
-      "  Full-stack engineer focused on building scalable backend systems",
-      "  and APIs with NestJS, Node.js, and Spring Boot. Experienced in",
-      "  designing microservices, search platforms, and AI-driven features,",
-      "  with a strong emphasis on performance, reliability, and clean",
-      "  architecture.",
+      "  AI engineer who builds agentic LLM and RAG systems with",
+      "  production-grade engineering behind them: grounded citations,",
+      "  deterministic safety gates, and quality enforced by evaluation",
+      "  harnesses in CI, not demos. Backed by experience running a 20+",
+      "  microservice healthcare platform in production at 99.9% uptime.",
       rule,
       "",
       "  education:",
@@ -245,41 +308,40 @@ const TerminalPortfolio = () => {
     ],
     Skills: [
       "",
-      rule,
-      "  PROGRAMMING LANGUAGES",
-      rule,
+      "  $ tree ~/skills",
       "",
-      skillLine("TypeScript/JavaScript", 95),
-      skillLine("Python", 85),
-      skillLine("Java", 80),
-      skillLine("C", 70),
+      "  AI / LLM",
+      ...skillTree([
+        ["agents", "LangGraph, agentic workflows, structured output"],
+        ["retrieval", "RAG, pgvector, Qdrant, BM25, Reciprocal Rank Fusion"],
+        ["serving", "LiteLLM, vLLM, Ollama"],
+        ["providers", "OpenAI & Anthropic APIs"],
+        ["quality", "LLM evaluation & guardrails, Langfuse"],
+      ]),
       "",
-      rule,
-      "  WEB DEVELOPMENT & FRAMEWORKS",
-      rule,
+      "  BACKEND",
+      ...skillTree([
+        ["python", "FastAPI, Pydantic"],
+        ["typescript", "NestJS, React"],
+        ["java", "Spring Boot"],
+      ]),
       "",
-      skillLine("Node.js", 90),
-      skillLine("NestJS", 90),
-      skillLine("Spring Boot", 85),
-      skillLine("HTML/CSS", 90),
+      "  DATA & MESSAGING",
+      ...skillTree([
+        ["databases", "PostgreSQL, Redis / Valkey"],
+        ["messaging", "RabbitMQ"],
+        ["healthcare", "FHIR R4, SNOMED CT, ICD-10, LOINC"],
+      ]),
       "",
-      rule,
-      "  DATABASES",
-      rule,
-      "",
-      skillLine("PostgreSQL", 90),
-      skillLine("Redis", 80),
-      "",
-      rule,
-      "  TOOLS & TECHNOLOGIES",
-      rule,
-      "",
-      skillLine("Git", 95),
-      skillLine("Docker", 90),
-      skillLine("Linux", 85),
-      skillLine("GitHub Actions", 80),
-      skillLine("AWS", 75),
-      skillLine("Claude / GitHub Copilot", 90),
+      "  INFRA & QUALITY",
+      ...skillTree([
+        ["containers", "Docker"],
+        ["cloud / iac", "AWS, Terraform"],
+        ["ci/cd", "GitHub Actions"],
+        ["observability", "OpenTelemetry, Prometheus, Langfuse"],
+        ["security", "JWT / JWKS, RBAC"],
+        ["os", "Linux"],
+      ]),
       "",
     ],
     Experience: [
@@ -289,47 +351,48 @@ const TerminalPortfolio = () => {
       "  Fractorize Software Inc. | Jul 2025 - Present | Chennai, TN",
       rule,
       "",
-      "  Patient Management System:",
-      "    • Developed scalable NestJS microservices handling 100+ daily",
-      "      patient registrations with 99.9% uptime",
-      "    • Delivered RESTful APIs handling 500+ requests/day, boosting",
-      "      performance by 30% under peak load",
-      "    • Integrated JWT authentication with RBAC, reducing login",
-      "      latency from 150ms to 60ms",
-      "    • Designed a Backend-for-Frontend (BFF) layer that lowered",
-      "      frontend integration effort by 40%",
-      "    • Devised a notification service with RabbitMQ & webhooks,",
-      "      improving scheduling efficiency by 25%",
-      "    • Containerized infrastructure with Docker, cutting environment",
-      "      setup from 3 hours to 20 minutes",
+      "  CDS Agent - agentic AI clinical decision support (pilot):",
+      "    • Built a LangGraph + FastAPI agent that reads a patient's",
+      "      FHIR R4 history and the doctor's note, then streams cited",
+      "      treatment suggestions into the EHR for clinician review",
+      "      (human-in-the-loop)",
+      "    • Built hybrid RAG (Postgres full-text + pgvector, RRF) with",
+      "      anti-hallucination guards: citation grounding, clinical-code",
+      "      constraints, an entailment verifier and abstention",
+      "    • Gated every suggestion through a deterministic safety engine",
+      "      (allergy, drug-drug interaction, dose-range, contraindication",
+      "      checks) and an on-prem de-identification layer so only",
+      "      de-identified text reaches hosted LLMs",
+      "    • Built a config-only LiteLLM gateway (Ollama, self-hosted vLLM",
+      "      on GPU, Claude) with large/small model routing, structured",
+      "      JSON output and fallback",
+      "    • Built an eval harness (golden + red-team cases) with a CI",
+      "      release gate requiring 100% safety recall and >=90% citation",
+      "      validity; 294 tests, strict mypy, OpenTelemetry + Langfuse",
       "",
-      "  Product Search Platform:",
-      "    • Built a hybrid semantic + keyword search engine integrating",
-      "      OpenAI embeddings with OpenSearch to deliver contextual",
-      "      product results across 90k+ documents",
-      "    • Implemented a NestJS API layer supporting pagination,",
-      "      cursor-based navigation, and LLM-driven query interpretation",
-      "    • Optimized index mappings and ingestion pipelines, reducing",
-      "      OpenSearch bulk ingestion time by 60%",
+      "  Hospital Management Platform - microservices in production:",
+      "    • Built and operated 20+ backend microservices (records,",
+      "      scheduling, lab, notifications) serving multiple hospital",
+      "      locations at 99.9% uptime, with a Redis cache-aside layer",
+      "      on hot read paths",
+      "    • Built event-driven pipelines on RabbitMQ with an HMAC-chained",
+      "      audit trail, recovering 6,000+ stranded events",
+      "    • Secured APIs with JWT/JWKS and facility-scoped RBAC",
+      "      (390+ permissions, 70 roles)",
+      "    • Provisioned AWS as code with Terraform for prod + cold-DR,",
+      "      and containerized 20+ services with GitHub Actions CI,",
+      "      cutting environment setup from 3h to 20min",
       "",
       rule,
       "  BACKEND ENGINEER",
       "  IIT Bombay | Nov 2019 - Jun 2020 | Chennai, TN",
       rule,
       "",
-      "  Responsibilities & Achievements:",
-      "    • Engineered a document-sharing platform using Spring Boot",
-      "      microservices, supporting 200+ active users",
-      "    • Applied Spring Security + JWT, securing 100% of API endpoints",
-      "      with role-based access control",
-      "    • Refined PostgreSQL schema with indexing and partitioning,",
-      "      reducing query execution time by 50%",
-      "    • Automated CI/CD pipelines with Jenkins, shortening deployment",
-      "      cycles by 60% with zero downtime",
-      "    • Delivered weekly sprints on schedule with fewer than 2",
-      "      rollback incidents in 8 months",
-      "    • Established REST API documentation with Swagger/OpenAPI,",
-      "      reducing onboarding time for new devs by 40%",
+      "  Document-Sharing Platform:",
+      "    • Engineered a Spring Boot document-sharing platform for",
+      "      200+ users",
+      "    • PostgreSQL indexing and partitioning cut query time by 50%",
+      "    • Jenkins CI/CD with zero-downtime releases",
       "",
     ],
     Contact: [
@@ -379,9 +442,28 @@ const TerminalPortfolio = () => {
     if (trimmed && /^━+$/.test(trimmed)) {
       return <span className="term-rule">{line}</span>;
     }
-    // URLs and email addresses
-    if (/https?:\/\//.test(trimmed) || trimmed.includes("@")) {
-      return <span className="term-link">{line}</span>;
+    // URLs and email addresses become real links; surrounding text is kept
+    if (LINK_RE.test(line)) {
+      return line.split(LINK_RE).map((part, i) => {
+        // split() with one capture group puts the matches at odd indexes
+        if (i % 2 === 0) return part;
+        const href = part.includes("@")
+          ? `mailto:${part}`
+          : /^https?:\/\//.test(part)
+            ? part
+            : `https://${part}`;
+        const external = !href.startsWith("mailto:");
+        return (
+          <a
+            key={i}
+            href={href}
+            className="term-link"
+            {...(external && { target: "_blank", rel: "noopener noreferrer" })}
+          >
+            {part}
+          </a>
+        );
+      });
     }
     // sub-labels ending in a colon (Description:, Tech Stack:, education:, ...)
     if (trimmed.endsWith(":")) {
@@ -465,17 +547,17 @@ const TerminalPortfolio = () => {
             </div>
 
             <div className="flex items-center gap-1">
-              {tabs.map((tab, index) => (
+              {TABS.map((tab, index) => (
                 <React.Fragment key={tab}>
                   <button
-                    onClick={() => setActiveTab(tab)}
+                    onClick={() => navigate(tabPath(tab))}
                     className={`px-3 py-1 transition-all ${
                       activeTab === tab ? "term-tab-active" : "term-tab"
                     }`}
                   >
                     {tab}
                   </button>
-                  {index < tabs.length - 1 && (
+                  {index < TABS.length - 1 && (
                     <span className="term-muted px-1">|</span>
                   )}
                 </React.Fragment>
@@ -487,8 +569,17 @@ const TerminalPortfolio = () => {
         </div>
 
         {/* Content Area */}
-        <div className="border term-panel p-8 mt-8 flex-1 min-h-0 overflow-y-auto terminal-scroll">
-          {activeTab === "Projects" ? (
+        <div
+          ref={contentRef}
+          className="border term-panel p-8 mt-8 flex-1 min-h-0 overflow-y-auto terminal-scroll"
+        >
+          {activeTab === "Blog" ? (
+            slug ? (
+              <BlogPost slug={slug} navigate={navigate} />
+            ) : (
+              <BlogList navigate={navigate} />
+            )
+          ) : activeTab === "Projects" ? (
             <div className="space-y-10">
               {projects.map((project) => (
                 <div

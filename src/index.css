@@ -30,6 +30,11 @@
 }
 .term-link {
   color: var(--link);
+  text-decoration: none;
+}
+a.term-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .term-rule {
   color: var(--muted);
@@ -37,6 +42,74 @@
 .term-accent {
   color: var(--accent);
 }
+
+/* Rendered Markdown in blog posts (see Blog.jsx). Tailwind's preflight
+   resets lists/headings, so restore them here in theme colors. */
+.term-prose {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.term-prose > * + * {
+  margin-top: 1em;
+}
+.term-prose h1,
+.term-prose h2,
+.term-prose h3,
+.term-prose h4 {
+  color: var(--accent);
+  font-weight: 600;
+  margin-top: 1.75em;
+}
+.term-prose h1 { font-size: 1.25em; }
+.term-prose h2 { font-size: 1.15em; }
+.term-prose h2::before { content: "## "; color: var(--muted); }
+.term-prose h3::before { content: "### "; color: var(--muted); }
+.term-prose strong { color: var(--accent); }
+.term-prose em { color: var(--meta); }
+.term-prose ul { list-style: none; padding-left: 1.5em; }
+.term-prose ul > li::before {
+  content: "•";
+  color: var(--accent);
+  display: inline-block;
+  width: 1.5em;
+  margin-left: -1.5em;
+}
+.term-prose ol { list-style: decimal; padding-left: 2em; }
+.term-prose ol > li::marker { color: var(--accent); }
+.term-prose li + li { margin-top: 0.25em; }
+.term-prose li > input[type="checkbox"] { margin-right: 0.5em; }
+.term-prose ul.contains-task-list > li::before { content: none; }
+.term-prose code {
+  color: var(--label);
+  background-color: var(--border);
+  padding: 0.1em 0.35em;
+}
+.term-prose pre {
+  background-color: var(--border);
+  padding: 1em;
+  overflow-x: auto;
+  white-space: pre;
+}
+.term-prose pre code {
+  background: none;
+  padding: 0;
+  color: var(--text);
+}
+.term-prose blockquote {
+  border-left: 2px solid var(--accent);
+  padding-left: 1em;
+  color: var(--muted);
+}
+.term-prose hr { border: 0; border-top: 1px solid var(--border); }
+.term-prose img { max-width: 100%; border: 1px solid var(--border); }
+.term-prose table { border-collapse: collapse; }
+.term-prose th,
+.term-prose td {
+  border: 1px solid var(--border);
+  padding: 0.3em 0.75em;
+  text-align: left;
+}
+.term-prose th { color: var(--label); }
 
 /* Clickable project preview card */
 .term-card {

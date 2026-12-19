@@ -1,0 +1,46 @@
+# Sveltia CMS config (Decap/Netlify CMS compatible). Served at /admin.
+# Saving a post commits a Markdown file to posts/ on the branch below,
+# which triggers a redeploy on the host.
+backend:
+  name: github
+  repo: thuyavan00/my-portfolio
+  branch: main
+
+# Images uploaded in the editor are committed here and served from /uploads.
+media_folder: public/uploads
+public_folder: /uploads
+
+collections:
+  - name: posts
+    label: Blog posts
+    label_singular: Post
+    folder: posts
+    extension: md
+    format: frontmatter
+    create: true
+    slug: "{{slug}}"
+    summary: "{{date}} - {{title}}"
+    sortable_fields: [date, title]
+    fields:
+      - { label: Title, name: title, widget: string }
+      - label: Date
+        name: date
+        widget: datetime
+        format: YYYY-MM-DD
+        date_format: YYYY-MM-DD
+        time_format: false
+      - label: Description
+        name: description
+        widget: text
+        required: false
+        hint: One-line summary shown in the post list.
+      - label: Tags
+        name: tags
+        widget: list
+        required: false
+      - label: Draft
+        name: draft
+        widget: boolean
+        default: false
+        hint: Drafts are hidden on the live site.
+      - { label: Body, name: body, widget: markdown }
