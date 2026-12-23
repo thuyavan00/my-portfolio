@@ -118,7 +118,7 @@ const LINK_RE =
 const projects = [
   {
     title: "[1] Codebase RAG - AST-Aware Hybrid Code Q&A",
-    href: "https://github.com/thuyavan00",
+    href: "https://codebase-rag-609251500413.us-central1.run.app",
     image: "/projects/codebase-rag.svg",
     lines: [
       "Description:",
